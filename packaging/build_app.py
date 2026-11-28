@@ -14,6 +14,7 @@ uploaded.
 from __future__ import annotations
 
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -66,13 +67,16 @@ NOTICED_LIBRARIES = {
     "libxau", "libavif", "libcrypto", "libde265", "libheif", "libjasper",
     "libjpeg", "liblcms2", "liblzma", "libmpdec", "libopenjp2", "libraw_r",
     "libsharpyuv", "libssl", "libtiff", "libwebp", "libwebpdemux",
-    "libwebpmux", "libx265", "libxcb", "libz", "libpython", "python",
+    "libwebpmux", "libx265", "libxcb", "libz", "libpython", "libpython3", "python",
 }
 
 
 def _library_stem(name: str) -> str:
-    """'libwebpmux.3.dylib' -> 'libwebpmux'."""
-    return name.split(".")[0].lower()
+    """'libwebpmux.3.dylib' -> 'libwebpmux', 'libheif-e72ea93c.so.1' -> 'libheif'.
+
+    The hash is the one auditwheel adds to every library a Linux wheel vendors.
+    """
+    return re.sub(r"-[0-9a-f]{8}$", "", name.split(".")[0].lower())
 
 
 def audit_notices(root: Path) -> list[str]:
@@ -81,7 +85,8 @@ def audit_notices(root: Path) -> list[str]:
     for path in root.rglob("*"):
         if not path.is_file() or path.is_symlink():
             continue
-        if path.suffix not in (".dylib", ".so", ".dll"):
+        # Linux libraries carry their version after the suffix: libz.so.1.
+        if path.suffix not in (".dylib", ".dll") and ".so" not in path.suffixes:
             continue
         # Python extension modules, not standalone libraries: the stdlib's are
         # covered by the PSF licence and a package's own are covered by that
@@ -112,7 +117,9 @@ def audit_output(root: Path) -> list[Path]:
     for path in root.rglob("*"):
         if not path.is_file():
             continue
-        if path.name.lower() in FORBIDDEN_FILES:
+        name = path.name.lower()
+        # The Linux SDK is one library, possibly with a version suffix.
+        if name in FORBIDDEN_FILES or name.startswith("libedsdk.so"):
             offenders.append(path)
             continue
         if any(part in FORBIDDEN_DIRS for part in path.parts):
@@ -135,7 +142,9 @@ def archive(built: Path, version: str) -> Path:
     symlinks, and a zip that resolves them into copies is both much larger and
     no longer a valid bundle.
     """
-    system = {"darwin": "macOS", "win32": "Windows"}.get(sys.platform, sys.platform)
+    system = {"darwin": "macOS", "win32": "Windows", "linux": "Linux"}.get(
+        sys.platform, sys.platform
+    )
     arch = platform.machine()
     out = DIST / f"{APP_NAME.replace(' ', '-')}-{version}-{system}-{arch}.zip"
     out.unlink(missing_ok=True)

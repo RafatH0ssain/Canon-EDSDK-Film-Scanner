@@ -36,6 +36,8 @@ def build_app():
         "app/DPP.framework/DPP",
         "app/Contents/Resources/DppCore.bundle/anything.bin",
         "app/EDSDK_API_EN.pdf",
+        "app/libEDSDK.so",
+        "app/_internal/libEDSDK.so.13",
     ],
 )
 def test_canon_artefacts_are_caught(build_app, tmp_path, relative):
@@ -84,3 +86,14 @@ def test_the_spec_never_globs_the_sdk_directory(build_app):
     assert "edsdk_sdk" not in spec
     assert "config.example.yaml" in spec, "the seeded config must stay bundled"
     assert "cefs/app/static" in spec, "the browser UI must stay bundled"
+
+
+def test_notice_audit_sees_versioned_linux_libraries(build_app, tmp_path):
+    """Linux wheels name libraries 'libfoo-<hash>.so.1.2', not 'libfoo.so'.
+
+    Checking the suffix alone skipped every one of them, so a Linux build
+    passed the audit while bundling libraries the notices never mention.
+    """
+    for name in ("libheif-e72ea93c.so.1.23.6", "libpython3.14.so.1.0", "libreadline.so.8"):
+        (tmp_path / name).write_bytes(b"")
+    assert build_app.audit_notices(tmp_path) == ["libreadline.so.8"]
