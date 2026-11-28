@@ -380,6 +380,12 @@ def load_edsdk(library_dir: Path | str, library_path: Path | str | None = None) 
             "Most likely causes:\n"
             "  - 32-bit SDK libraries with 64-bit Python, or the reverse.\n"
             "  - A partial unpack: the main library needs its siblings beside it.\n"
+            + (
+                f"  - On Linux, a system library it links against is missing:\n"
+                f"    run 'ldd {path}' and install whatever says 'not found'.\n"
+                if sys.platform.startswith("linux")
+                else ""
+            )
         ) from exc
 
     _declare(dll)

@@ -227,9 +227,9 @@ def test_a_refused_session_releases_the_sdk_for_the_next_attempt(monkeypatch):
 
     dll = _FakeDll()
     # This is a claim about the macOS path, so say so rather than inheriting
-    # whatever the runner happens to be. ``start()`` refuses outright anywhere
-    # that is not Windows or macOS, and on Linux CI that guard fired before the
-    # SDK was ever touched -- leaving the test asserting nothing at all.
+    # whatever the runner happens to be. ``start()`` used to refuse outright
+    # anywhere that was not Windows or macOS, and on Linux CI that guard fired
+    # before the SDK was ever touched -- leaving the test asserting nothing.
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(camera_mod, "REQUIRES_MAIN_THREAD", True)
     monkeypatch.setattr(bindings_mod, "load_edsdk", lambda *a, **k: dll)
@@ -265,3 +265,44 @@ def test_a_refused_session_releases_the_sdk_for_the_next_attempt(monkeypatch):
     finally:
         executor.stop()
         thread.join(timeout=5.0)
+
+
+# --- Linux: a worker thread owns the SDK, EdsGetEvent delivers events ---------
+
+
+def test_linux_connects_on_the_camera_thread(monkeypatch):
+    """Linux takes the threaded path and reaches the SDK, rather than refusing."""
+    from cefs.edsdk import bindings as bindings_mod
+    from cefs.edsdk import camera as camera_mod
+    from cefs.edsdk.camera import EdsdkCamera
+
+    class _LinuxDll(_FakeDll):
+        def EdsGetEvent(self) -> int:
+            return 0
+
+    dll = _LinuxDll()
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(camera_mod, "REQUIRES_MAIN_THREAD", False)
+    monkeypatch.setattr(bindings_mod, "load_edsdk", lambda *a, **k: dll)
+
+    with pytest.raises(Exception) as caught:
+        EdsdkCamera(library_dir="unused").start()
+    assert "EdsOpenSession" in str(caught.value), f"never reached the SDK: {caught.value}"
+    assert dll.calls == ["init", "open", "terminate"]
+
+
+def test_linux_refuses_a_library_without_eds_get_event(monkeypatch):
+    """Without EdsGetEvent nothing dispatches callbacks, so no capture would finish."""
+    from cefs.backend import CameraError
+    from cefs.edsdk import bindings as bindings_mod
+    from cefs.edsdk import camera as camera_mod
+    from cefs.edsdk.camera import EdsdkCamera
+
+    dll = _FakeDll()
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(camera_mod, "REQUIRES_MAIN_THREAD", False)
+    monkeypatch.setattr(bindings_mod, "load_edsdk", lambda *a, **k: dll)
+
+    with pytest.raises(CameraError, match="EdsGetEvent"):
+        EdsdkCamera(library_dir="unused").start()
+    assert "init" not in dll.calls, "must refuse before initialising the SDK"

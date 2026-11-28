@@ -9,7 +9,12 @@ arrive. Getting it wrong gives hangs and missing events, not clean errors.
 
 macOS has no message queue, so ``pump_messages`` calls ``EdsGetEvent`` and
 spins this thread's CFRunLoop instead. The shape is unchanged; only the
-dispatch differs. That path is written but **not yet confirmed on a camera**.
+dispatch differs.
+
+Linux works like macOS minus the run loop: ``EdsGetEvent`` is the only
+dispatch there is, and Canon's guide asks for nothing else. It keeps the
+Windows-style dedicated camera thread, since nothing measured says Linux cares
+which thread owns the SDK. **Not yet confirmed on a camera.**
 """
 
 from __future__ import annotations
@@ -226,20 +231,6 @@ class EdsdkCamera:
 
     def start(self) -> None:
         """Connect and begin live view, on whichever thread this platform needs."""
-        # Refuse where there is no event dispatch at all, rather than part-way
-        # through a capture. Everything up to the shutter would appear to work
-        # -- the library loads, the session opens, live view streams, because
-        # frames are polled rather than delivered. Only the callbacks would be
-        # missing, and the first thing needing one is the capture-complete that
-        # never arrives: 60 s of waiting, then an error blaming the memory card.
-        if sys.platform not in ("win32", "darwin"):
-            raise CameraError(
-                f"Driving a real camera over EDSDK is not supported on "
-                f"{sys.platform} yet -- Windows and macOS are.\n"
-                "  EDSDK's events would never be dispatched here, so no capture\n"
-                "  would ever complete.\n"
-                "  Set camera.use_mock: true to run everything except the camera."
-            )
         if REQUIRES_MAIN_THREAD:
             self._start_on_main_thread()
             return
@@ -446,6 +437,19 @@ class EdsdkCamera:
                 raise CameraError(f"CoInitializeEx failed: 0x{hr & 0xFFFFFFFF:08X}")
 
         self._dll = b.load_edsdk(self._library_dir, self._library_path)
+        # Refuse where nothing would dispatch events, rather than part-way
+        # through a capture. Everything up to the shutter would appear to work
+        # -- the session opens, live view streams, because frames are polled
+        # rather than delivered. Only the callbacks would be missing, and the
+        # first thing needing one is the capture-complete that never arrives:
+        # 60 s of waiting, then an error blaming the memory card. Windows has
+        # COM and macOS its run loop; anywhere else EdsGetEvent is all there is.
+        if sys.platform not in ("win32", "darwin") and not hasattr(self._dll, "EdsGetEvent"):
+            raise CameraError(
+                "This EDSDK library has no EdsGetEvent, so camera events would\n"
+                "  never arrive here and no capture would ever complete.\n"
+                "  Use Canon's EDSDK for Linux, 13.18.30 or later."
+            )
         check("EdsInitializeSDK", self._dll.EdsInitializeSDK())
 
         camera_list = c_void_p()
