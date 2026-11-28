@@ -8,7 +8,7 @@
 # cannot be redistributed, so you obtain your own copy and point config.yaml
 # at it. The SDK is reached through ctypes, which is in the standard library.
 #
-# Use Python 3.10-3.13. Above that, rawpy and pillow-heif may have no wheel yet
+# Use Python 3.10-3.14. Above that, rawpy and pillow-heif may have no wheel yet
 # and pip falls back to building from source, which fails messily. macOS ships
 # 3.9, which is too old -- use Homebrew's python@3.12 rather than
 # /usr/bin/python3.
