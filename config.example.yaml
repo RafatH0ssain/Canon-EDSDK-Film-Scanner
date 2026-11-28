@@ -28,6 +28,8 @@ edsdk:
   #           will not load until you re-sign it -- see "With a real camera"
   #           in the README. A relative path resolves against the repo root,
   #           or against the app's own folder when running the packaged build.
+  # Linux:    the folder holding the x64 libEDSDK.so (not the ARM one); find it
+  #           with: find edsdk_sdk -name libEDSDK.so
   library_dir: "C:/EDSDK/Dll"
 
   # Optional: full path to the library file, if it is not the expected default

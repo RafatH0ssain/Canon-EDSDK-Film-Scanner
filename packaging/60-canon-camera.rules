@@ -1,0 +1,5 @@
+# Lets anyone in the plugdev group drive a Canon camera over USB, so the
+# scanner runs without sudo on Linux. 04a9 is Canon's USB vendor ID.
+#   sudo cp packaging/60-canon-camera.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04a9", MODE="0660", GROUP="plugdev"

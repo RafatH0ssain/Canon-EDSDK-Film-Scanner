@@ -48,6 +48,38 @@ the camera when it's plugged in.
 Keys: Space to capture, arrow keys to focus, I to invert, L for the loupe, P for peaking.
 
 `python packaging/build_app.py` builds a double-clickable app (needs `pip install pyinstaller`).
+macOS and Windows only for now.
+
+### On Linux
+
+Canon has a separate EDSDK for Linux x64 (13.18.30 or later). Unpack it into `edsdk_sdk/` and
+find the x64 library, not the ARM one:
+
+```bash
+find edsdk_sdk -name libEDSDK.so
+```
+
+Put that folder in `config.yaml` as `edsdk.library_dir` and set `camera.use_mock: false`.
+
+A normal user can't open the camera over USB without a udev rule. Once, with the camera
+unplugged:
+
+```bash
+sudo apt install python3-venv
+sudo cp packaging/60-canon-camera.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+The rule gives the camera to the `plugdev` group, so check `id` lists it. Then set up the venv as
+above and run the server. On a headless box like mine I leave it on 127.0.0.1 and tunnel from the
+laptop, then open http://127.0.0.1:8000 there:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 tuf
+```
+
+`python -m cefs.tools.check_camera` tests the camera without the web UI. If the library won't
+load, `ldd` on `libEDSDK.so` shows what's missing.
 
 ## Licence
 
