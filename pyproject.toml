@@ -9,7 +9,7 @@ description = "Wired, low-latency remote-control film scanning for Canon cameras
 readme = "README.md"
 # Upper bound is native wheel availability (rawpy, pillow-heif), not a language
 # requirement. Untested above 3.14; raise it once those ship wheels you have seen.
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.15"
 license = { text = "MIT" }
 authors = [{ name = "Rafat Hossain" }]
 keywords = ["film", "scanning", "negative", "canon", "edsdk", "tethering", "photography"]
@@ -30,7 +30,7 @@ classifiers = [
 dependencies = [
     "PyYAML>=6.0,<7",
     "numpy>=1.26,<3",
-    "Pillow>=10.0,<13",
+    "Pillow>=13.0,<14",
     "tifffile>=2024.1,<2027",
     "rawpy>=0.22,<1",
     "pillow-heif>=0.16,<2",
