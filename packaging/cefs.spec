@@ -16,6 +16,9 @@ from pathlib import Path
 REPO = Path(SPECPATH).resolve().parent          # noqa: F821 - PyInstaller global
 APP_NAME = "Canon EDSDK Film Scanner"
 
+sys.path.insert(0, str(REPO / "src"))
+from cefs import __version__                     # noqa: E402
+
 datas = [
     # The browser UI. Without this the app starts and serves nothing.
     (str(REPO / "src" / "cefs" / "app" / "static"), "cefs/app/static"),
@@ -91,6 +94,8 @@ if sys.platform == "darwin":
         name=f"{APP_NAME}.app",
         icon=None,
         bundle_identifier="com.rafathossain.cefs",
+        # Without this Finder's Get Info says 0.0.0.
+        version=__version__,
         info_plist={
             "NSHighResolutionCapable": True,
             # It drives a camera over USB; macOS asks the user on first access.
